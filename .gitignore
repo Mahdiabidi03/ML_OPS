@@ -1,0 +1,6 @@
+venv/
+__pycache__/
+*.joblib
+*.log
+nohup.out
+diabetic_data.csv

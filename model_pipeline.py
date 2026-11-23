@@ -1,3 +1,9 @@
+"""
+model_pipeline.py
+Pipeline ML modulaire (arbre de décision) : prédiction de la réadmission hospitalière (diabetic_data.csv).
+Code extrait et regroupé à partir du notebook PROJET_ML.ipynb.
+"""
+
 import joblib
 import pandas as pd
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
@@ -213,6 +219,15 @@ def encode_features(df):
 
 
 def prepare_data(csv_path="diabetic_data.csv", test_size=0.20):
+    """
+    Charge le CSV, nettoie, crée les features, encode et sépare train/test.
+
+    Args:
+        csv_path (str): chemin du fichier CSV.
+        test_size (float): proportion du jeu de test.
+    Returns:
+        X_train, X_test, y_train, y_test
+    """
     df = pd.read_csv(csv_path)
     print(f"Jeu de données chargé : {df.shape[0]} séjours, {df.shape[1]} variables")
 
@@ -293,3 +308,26 @@ def load_model(path="model.joblib"):
     model = joblib.load(path)
     print(f"Modèle chargé : {path}")
     return model
+
+
+# ----------------------------------------------------------------------
+# 5. PREDICTION
+# ----------------------------------------------------------------------
+def predict(model, features):
+    """
+    Prédit la réadmission pour un patient.
+
+    Args:
+        model: modèle entraîné (arbre de décision).
+        features (dict): {nom_variable: valeur}. Les variables absentes valent 0.
+    Returns:
+        (classe, probabilité de réadmission) avec classe 0 = non réadmis, 1 = réadmis.
+    """
+    colonnes = list(model.feature_names_in_)
+    inconnues = [c for c in features if c not in colonnes]
+    if inconnues:
+        raise ValueError(f"Variables inconnues : {inconnues}")
+    df = pd.DataFrame([features]).reindex(columns=colonnes, fill_value=0)
+    classe = int(model.predict(df)[0])
+    proba = float(model.predict_proba(df)[0][1])
+    return classe, proba

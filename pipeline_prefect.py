@@ -44,6 +44,15 @@ def tests_unitaires():
     executer([sys.executable, "-m", "pytest", "test_pipeline.py"])
 
 
+@task(name="lancer_api")
+def lancer_api():
+    executer_api = [
+        sys.executable, "-m", "uvicorn", "app:app",
+        "--reload", "--host", "0.0.0.0", "--port", "8000",
+    ]
+    subprocess.run(executer_api, check=False)
+
+
 @task(name="preparer_donnees")
 def preparer_donnees():
     return main.prepare()
@@ -102,12 +111,17 @@ def evaluate_flow():
     evaluer_modele(model, X_test, y_test)
 
 
+@flow(name="api")
+def api_flow():
+    lancer_api()
+
+
 # ---------------------------------------------------------------- SCRIPT
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--flow",
-        choices=["all", "train", "entrainement", "evaluate", "code"],
+        choices=["all", "train", "entrainement", "evaluate", "code", "api"],
         default="all",
     )
     args = parser.parse_args()
@@ -120,3 +134,5 @@ if __name__ == "__main__":
         evaluate_flow()
     elif args.flow == "code":
         code_flow()
+    elif args.flow == "api":
+        api_flow()
