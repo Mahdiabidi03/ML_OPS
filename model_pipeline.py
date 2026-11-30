@@ -5,6 +5,8 @@ Code extrait et regroupé à partir du notebook PROJET_ML.ipynb.
 """
 
 import joblib
+import mlflow
+import mlflow.sklearn
 import pandas as pd
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
 from sklearn.metrics import (
@@ -18,6 +20,16 @@ from sklearn.metrics import (
 from sklearn.tree import DecisionTreeClassifier
 
 RANDOM_STATE = 42
+# Configuration MLflow
+MLFLOW_TRACKING_URI = "http://127.0.0.1:5000"
+MLFLOW_EXPERIMENT = "readmission_diabete"
+mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
+
+
+def init_mlflow():
+    """Sélectionne l'expérience MLflow (appelée au moment d'utiliser MLflow)."""
+    mlflow.set_experiment(MLFLOW_EXPERIMENT)
+
 
 # ----------------------------------------------------------------------
 # Constantes issues du notebook
@@ -261,7 +273,15 @@ def train_model(X_train, y_train):
         cv=skf,
         scoring="f1_macro",
     )
-    grid.fit(X_train, y_train)
+    init_mlflow()
+    with mlflow.start_run(run_name="entrainement"):
+        grid.fit(X_train, y_train)
+        mlflow.log_params(grid.best_params_)
+        mlflow.log_param("model_type", "DecisionTreeClassifier")
+        mlflow.log_metric("cv_f1_macro", grid.best_score_)
+        mlflow.sklearn.log_model(
+            grid.best_estimator_, "model", serialization_format="cloudpickle"
+        )
     print(f"Meilleurs paramètres : {grid.best_params_}")
     return grid.best_estimator_
 
@@ -278,6 +298,9 @@ def evaluate_model(model, X_test, y_test):
         "recall": recall_score(y_test, y_pred, zero_division=0),
         "f1": f1_score(y_test, y_pred, zero_division=0),
     }
+    init_mlflow()
+    with mlflow.start_run(run_name="evaluation"):
+        mlflow.log_metrics(metrics)
     for k, v in metrics.items():
         print(f"  {k:10s}: {v:.4f}")
     print("Matrice de confusion :")
@@ -300,6 +323,9 @@ def evaluate_model(model, X_test, y_test):
 def save_model(model, path="model.joblib"):
     """Sauvegarde le modèle avec joblib."""
     joblib.dump(model, path)
+    init_mlflow()
+    with mlflow.start_run(run_name="sauvegarde"):
+        mlflow.log_artifact(path)
     print(f"Modèle sauvegardé : {path}")
 
 

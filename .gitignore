@@ -4,3 +4,6 @@ __pycache__/
 *.log
 nohup.out
 diabetic_data.csv
+mlflow.db
+mlruns/
+mlartifacts/

@@ -47,10 +47,34 @@ def tests_unitaires():
 @task(name="lancer_api")
 def lancer_api():
     executer_api = [
-        sys.executable, "-m", "uvicorn", "app:app",
-        "--reload", "--host", "0.0.0.0", "--port", "8000",
+        sys.executable,
+        "-m",
+        "uvicorn",
+        "app:app",
+        "--reload",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
     ]
     subprocess.run(executer_api, check=False)
+
+
+@task(name="lancer_mlflow")
+def lancer_mlflow():
+    commande = [
+        sys.executable,
+        "-m",
+        "mlflow",
+        "ui",
+        "--backend-store-uri",
+        "sqlite:///mlflow.db",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "5000",
+    ]
+    subprocess.run(commande, check=False)
 
 
 @task(name="preparer_donnees")
@@ -116,12 +140,17 @@ def api_flow():
     lancer_api()
 
 
+@flow(name="mlflow")
+def mlflow_flow():
+    lancer_mlflow()
+
+
 # ---------------------------------------------------------------- SCRIPT
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--flow",
-        choices=["all", "train", "entrainement", "evaluate", "code", "api"],
+        choices=["all", "train", "entrainement", "evaluate", "code", "api", "mlflow"],
         default="all",
     )
     args = parser.parse_args()
@@ -136,3 +165,5 @@ if __name__ == "__main__":
         code_flow()
     elif args.flow == "api":
         api_flow()
+    elif args.flow == "mlflow":
+        mlflow_flow()
