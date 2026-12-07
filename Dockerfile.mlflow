@@ -1,0 +1,9 @@
+FROM python:3.14-slim
+
+ARG MLFLOW_VERSION
+RUN pip install --no-cache-dir mlflow==${MLFLOW_VERSION}
+
+WORKDIR /mlflow
+EXPOSE 5000
+
+CMD ["mlflow", "ui", "--backend-store-uri", "sqlite:///mlflow.db", "--host", "0.0.0.0", "--port", "5000"]

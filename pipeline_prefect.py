@@ -3,12 +3,16 @@
 import argparse
 import subprocess
 import sys
-
+import os
+from importlib.metadata import version
 from prefect import flow, task
 
 import main
 
 FICHIERS = ["model_pipeline.py", "main.py", "pipeline_prefect.py"]
+DOCKER_USER = "VOTRE_USER_DOCKERHUB"
+IMAGE_API = "mahdi_abidi_4das_i7_mlops"
+IMAGE_MLFLOW = IMAGE_API + "_mlflow"
 
 
 def executer(commande):
@@ -77,6 +81,57 @@ def lancer_mlflow():
     subprocess.run(commande, check=False)
 
 
+@task(name="docker_build")
+def docker_build():
+    executer(["docker", "build", "-t", IMAGE_API, "."])
+    executer(
+        [
+            "docker",
+            "build",
+            "-f",
+            "Dockerfile.mlflow",
+            "--build-arg",
+            f"MLFLOW_VERSION={version('mlflow')}",
+            "-t",
+            IMAGE_MLFLOW,
+            ".",
+        ]
+    )
+
+
+@task(name="docker_push")
+def docker_push():
+    for image in (IMAGE_API, IMAGE_MLFLOW):
+        distant = f"{DOCKER_USER}/{image}:latest"
+        executer(["docker", "tag", image, distant])
+        executer(["docker", "push", distant])
+
+
+@task(name="docker_run")
+def docker_run():
+    open("mlflow.db", "a").close()
+    os.makedirs("mlartifacts", exist_ok=True)
+    for nom in ("api_ml", "mlflow_ml"):
+        executer(["docker", "rm", "-f", nom])
+    executer(["docker", "run", "-d", "--name", "api_ml", "-p", "8000:8000", IMAGE_API])
+    executer(
+        [
+            "docker",
+            "run",
+            "-d",
+            "--name",
+            "mlflow_ml",
+            "-p",
+            "5000:5000",
+            "-v",
+            f"{os.getcwd()}/mlflow.db:/mlflow/mlflow.db",
+            "-v",
+            f"{os.getcwd()}/mlartifacts:/mlflow/mlartifacts",
+            IMAGE_MLFLOW,
+        ]
+    )
+
+
 @task(name="preparer_donnees")
 def preparer_donnees():
     return main.prepare()
@@ -119,6 +174,7 @@ def all_flow():
     model = entrainer_modele(X_train, y_train)
     sauvegarder_modele(model)
     evaluer_modele(model, X_test, y_test)
+    cd_flow()
 
 
 @flow(name="train")
@@ -145,12 +201,28 @@ def mlflow_flow():
     lancer_mlflow()
 
 
+@flow(name="cd")
+def cd_flow():
+    docker_build()
+    docker_push()
+    docker_run()
+
+
 # ---------------------------------------------------------------- SCRIPT
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--flow",
-        choices=["all", "train", "entrainement", "evaluate", "code", "api", "mlflow"],
+        choices=[
+            "all",
+            "train",
+            "entrainement",
+            "evaluate",
+            "code",
+            "api",
+            "mlflow",
+            "cd",
+        ],
         default="all",
     )
     args = parser.parse_args()
@@ -167,3 +239,5 @@ if __name__ == "__main__":
         api_flow()
     elif args.flow == "mlflow":
         mlflow_flow()
+    elif args.flow == "cd":
+        cd_flow()
